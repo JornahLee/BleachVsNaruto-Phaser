@@ -1,5 +1,283 @@
+import { DEFAULT_BATTLE_CONFIG } from "./battleConfig";
+import type {
+  BattleConfig,
+  BattleSnapshot,
+  Facing,
+  FighterId,
+  FighterSnapshot,
+  FrameInput,
+  PlayerInput,
+  Rect,
+} from "./types";
+
 export const SIMULATION_HZ = 30;
+
+type HitEvent = {
+  attacker: FighterSnapshot;
+  target: FighterSnapshot;
+  attackInstance: number;
+};
+
+const cloneFighter = (fighter: FighterSnapshot): FighterSnapshot => ({ ...fighter });
 
 export class BattleSimulation {
   readonly simulationHz = SIMULATION_HZ;
+  readonly config: BattleConfig;
+
+  private currentFrame = -1;
+  private nextAttackInstance = 1;
+  private fighters: [FighterSnapshot, FighterSnapshot];
+  private readonly landedHits = new Set<string>();
+  private readonly attackHeld: Record<FighterId, boolean> = {
+    player1: false,
+    player2: false,
+  };
+
+  constructor(config: BattleConfig = DEFAULT_BATTLE_CONFIG) {
+    this.config = config;
+    this.fighters = this.createInitialFighters();
+  }
+
+  get snapshot(): BattleSnapshot {
+    return {
+      frame: this.currentFrame,
+      fighters: [cloneFighter(this.fighters[0]), cloneFighter(this.fighters[1])],
+    };
+  }
+
+  step(input: FrameInput): BattleSnapshot {
+    if (input.frame !== this.currentFrame + 1) {
+      throw new Error(`Expected frame ${this.currentFrame + 1}, received ${input.frame}`);
+    }
+
+    this.currentFrame = input.frame;
+    this.processFighterInput(this.fighters[0], input.player1);
+    this.processFighterInput(this.fighters[1], input.player2);
+
+    for (const fighter of this.fighters) {
+      this.applyMovement(fighter);
+    }
+
+    this.updateFacing();
+    const hits = this.collectHits();
+    this.settleHits(hits);
+    this.finishTimedStates();
+
+    return this.snapshot;
+  }
+
+  reset(): BattleSnapshot {
+    this.currentFrame = -1;
+    this.nextAttackInstance = 1;
+    this.landedHits.clear();
+    this.attackHeld.player1 = false;
+    this.attackHeld.player2 = false;
+    this.fighters = this.createInitialFighters();
+    return this.snapshot;
+  }
+
+  getHurtbox(id: FighterId): Rect {
+    return this.toWorldRect(this.findFighter(id), this.config.fighter.hurtbox);
+  }
+
+  getHitbox(id: FighterId): Rect | null {
+    const fighter = this.findFighter(id);
+    return this.isAttackActive(fighter)
+      ? this.toWorldRect(fighter, this.config.fighter.attack.hitbox)
+      : null;
+  }
+
+  private createInitialFighters(): [FighterSnapshot, FighterSnapshot] {
+    const player1Facing: Facing =
+      this.config.player1StartX <= this.config.player2StartX ? 1 : -1;
+    return [
+      this.createFighter("player1", this.config.player1StartX, player1Facing),
+      this.createFighter("player2", this.config.player2StartX, player1Facing === 1 ? -1 : 1),
+    ];
+  }
+
+  private createFighter(id: FighterId, x: number, facing: Facing): FighterSnapshot {
+    return {
+      id,
+      x,
+      y: this.config.groundY,
+      vx: 0,
+      vy: 0,
+      hp: this.config.fighter.maxHp,
+      state: "idle",
+      actionFrame: 0,
+      facing,
+      attackInstance: null,
+      hitstunRemaining: 0,
+    };
+  }
+
+  private processFighterInput(fighter: FighterSnapshot, input: PlayerInput): void {
+    const startsAttack = input.attackPressed && !this.attackHeld[fighter.id];
+    this.attackHeld[fighter.id] = input.attackPressed;
+
+    if (fighter.state === "ko" || fighter.state === "hitstun") {
+      return;
+    }
+
+    if (fighter.state === "attack") {
+      fighter.actionFrame += 1;
+      return;
+    }
+
+    if (startsAttack) {
+      fighter.state = "attack";
+      fighter.actionFrame = 0;
+      fighter.vx = 0;
+      fighter.attackInstance = this.nextAttackInstance++;
+      return;
+    }
+
+    const direction = Number(input.right) - Number(input.left);
+    fighter.vx = direction * this.config.fighter.moveSpeed;
+
+    if (fighter.y === this.config.groundY && input.jumpPressed) {
+      fighter.vy = -this.config.fighter.jumpSpeed;
+      fighter.state = "jump";
+      fighter.actionFrame = 0;
+      return;
+    }
+
+    if (fighter.y < this.config.groundY) {
+      fighter.state = "jump";
+    } else {
+      fighter.state = direction === 0 ? "idle" : "walk";
+    }
+    fighter.actionFrame = 0;
+  }
+
+  private applyMovement(fighter: FighterSnapshot): void {
+    if (fighter.state === "ko") {
+      fighter.vx = 0;
+      fighter.vy = 0;
+      return;
+    }
+
+    if (fighter.y < this.config.groundY || fighter.vy < 0) {
+      fighter.vy += this.config.fighter.gravity;
+    }
+
+    fighter.x += fighter.vx;
+    fighter.y += fighter.vy;
+
+    const hurtbox = this.config.fighter.hurtbox;
+    const leftExtent = fighter.facing === 1 ? hurtbox.x : -hurtbox.x - hurtbox.width;
+    const rightExtent = leftExtent + hurtbox.width;
+    fighter.x = Math.max(-leftExtent, Math.min(this.config.width - rightExtent, fighter.x));
+
+    if (fighter.y >= this.config.groundY) {
+      fighter.y = this.config.groundY;
+      fighter.vy = 0;
+      if (fighter.state === "jump") {
+        fighter.state = fighter.vx === 0 ? "idle" : "walk";
+      }
+    }
+  }
+
+  private updateFacing(): void {
+    const [player1, player2] = this.fighters;
+    if (player1.state !== "attack" && player1.state !== "hitstun" && player1.state !== "ko") {
+      player1.facing = player1.x <= player2.x ? 1 : -1;
+    }
+    if (player2.state !== "attack" && player2.state !== "hitstun" && player2.state !== "ko") {
+      player2.facing = player2.x >= player1.x ? -1 : 1;
+    }
+  }
+
+  private collectHits(): HitEvent[] {
+    const candidates: Array<[FighterSnapshot, FighterSnapshot]> = [
+      [this.fighters[0], this.fighters[1]],
+      [this.fighters[1], this.fighters[0]],
+    ];
+
+    return candidates.flatMap(([attacker, target]) => {
+      const hitbox = this.getHitbox(attacker.id);
+      const attackInstance = attacker.attackInstance;
+      if (
+        hitbox === null ||
+        attackInstance === null ||
+        target.state === "ko" ||
+        this.landedHits.has(`${attackInstance}:${target.id}`) ||
+        !this.intersects(hitbox, this.getHurtbox(target.id))
+      ) {
+        return [];
+      }
+      return [{ attacker, target, attackInstance }];
+    });
+  }
+
+  private settleHits(hits: readonly HitEvent[]): void {
+    for (const hit of hits) {
+      this.landedHits.add(`${hit.attackInstance}:${hit.target.id}`);
+    }
+
+    for (const hit of hits) {
+      const attack = this.config.fighter.attack;
+      hit.target.hp = Math.max(0, hit.target.hp - attack.damage);
+      if (hit.target.hp === 0) {
+        hit.target.state = "ko";
+        hit.target.vx = 0;
+        hit.target.vy = 0;
+        hit.target.attackInstance = null;
+        continue;
+      }
+
+      hit.target.state = "hitstun";
+      hit.target.actionFrame = 0;
+      hit.target.hitstunRemaining = attack.hitstunFrames;
+      hit.target.vx = hit.attacker.facing * attack.knockbackX;
+      hit.target.vy = -attack.knockbackY;
+      hit.target.attackInstance = null;
+    }
+  }
+
+  private finishTimedStates(): void {
+    for (const fighter of this.fighters) {
+      if (fighter.state === "attack" && fighter.actionFrame + 1 >= this.config.fighter.attack.totalFrames) {
+        fighter.state = fighter.y < this.config.groundY ? "jump" : "idle";
+        fighter.actionFrame = 0;
+        fighter.attackInstance = null;
+      } else if (fighter.state === "hitstun") {
+        fighter.hitstunRemaining -= 1;
+        fighter.actionFrame += 1;
+        if (fighter.hitstunRemaining <= 0) {
+          fighter.state = fighter.y < this.config.groundY ? "jump" : "idle";
+          fighter.actionFrame = 0;
+          fighter.vx = 0;
+        }
+      }
+    }
+  }
+
+  private isAttackActive(fighter: FighterSnapshot): boolean {
+    const [start, end] = this.config.fighter.attack.activeFrames;
+    return fighter.state === "attack" && fighter.actionFrame >= start && fighter.actionFrame < end;
+  }
+
+  private toWorldRect(fighter: FighterSnapshot, local: Rect): Rect {
+    return {
+      x: fighter.x + (fighter.facing === 1 ? local.x : -local.x - local.width),
+      y: fighter.y + local.y,
+      width: local.width,
+      height: local.height,
+    };
+  }
+
+  private intersects(a: Rect, b: Rect): boolean {
+    return (
+      a.x < b.x + b.width &&
+      a.x + a.width > b.x &&
+      a.y < b.y + b.height &&
+      a.y + a.height > b.y
+    );
+  }
+
+  private findFighter(id: FighterId): FighterSnapshot {
+    return id === "player1" ? this.fighters[0] : this.fighters[1];
+  }
 }
