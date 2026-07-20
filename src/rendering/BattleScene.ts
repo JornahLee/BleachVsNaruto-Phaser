@@ -3,6 +3,7 @@ import Phaser from "phaser";
 import { BattleDebugView } from "../debug/BattleDebugView";
 import { BattleSimulation, SIMULATION_HZ } from "../game/BattleSimulation";
 import { KeyboardInputSource } from "../input/KeyboardInputSource";
+import { ReplayRecorder } from "../replay/ReplayRecorder";
 import { FighterView } from "./FighterView";
 import { FixedStepDriver } from "./FixedStepDriver";
 
@@ -10,6 +11,7 @@ export class BattleScene extends Phaser.Scene {
   private simulation!: BattleSimulation;
   private inputSource!: KeyboardInputSource;
   private driver!: FixedStepDriver;
+  private recorder!: ReplayRecorder;
   private fighterViews!: readonly [FighterView, FighterView];
   private healthBars!: readonly [Phaser.GameObjects.Rectangle, Phaser.GameObjects.Rectangle];
   private debugView!: BattleDebugView;
@@ -26,6 +28,7 @@ export class BattleScene extends Phaser.Scene {
 
     this.simulation = new BattleSimulation();
     this.inputSource = new KeyboardInputSource(keyboard);
+    this.recorder = new ReplayRecorder();
     this.driver = new FixedStepDriver(1000 / SIMULATION_HZ, () => this.stepSimulation());
 
     this.add.rectangle(300, 350, 600, 2, 0x64748b);
@@ -69,11 +72,13 @@ export class BattleScene extends Phaser.Scene {
 
   private stepSimulation(): void {
     const [player1, player2] = this.inputSource.read();
-    this.simulation.step({
+    const input = {
       frame: this.simulation.snapshot.frame + 1,
       player1,
       player2,
-    });
+    };
+    this.recorder.record(input);
+    this.simulation.step(input);
   }
 
   private renderBattle(): void {
@@ -93,6 +98,7 @@ export class BattleScene extends Phaser.Scene {
 
   private resetBattle(): void {
     this.simulation.reset();
+    this.recorder.reset();
     this.inputSource.clear();
     this.driver.reset();
     this.renderBattle();
