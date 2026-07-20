@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+
+import { ICHIGO_ACTIONS } from "../data/ichigo";
+import {
+  getIchigoPresentation,
+  ICHIGO_TEXTURE_ORIGIN,
+} from "./IchigoPresentation";
+
+describe("Ichigo presentation", () => {
+  it("loops idle and walk frames from the fixed simulation frame", () => {
+    expect(getIchigoPresentation("idle", 1, 9, 0).frameUrl)
+      .toBe(ICHIGO_ACTIONS.idle.frameUrls[0]);
+    expect(getIchigoPresentation("walk", 1, 11, 0).frameUrl)
+      .toBe(ICHIGO_ACTIONS.walk.frameUrls[1]);
+  });
+
+  it("uses the battle action frame for attacks and hit reactions", () => {
+    expect(getIchigoPresentation("attack", 1, 99, 5).frameUrl)
+      .toBe(ICHIGO_ACTIONS.attack.frameUrls[5]);
+    expect(getIchigoPresentation("hitstun", 1, 99, 3).frameUrl)
+      .toBe(ICHIGO_ACTIONS.hit.frameUrls[3]);
+  });
+
+  it("holds non-looping jump and KO actions on their final frame", () => {
+    expect(getIchigoPresentation("jump", 1, 100, 0).frameUrl)
+      .toBe(ICHIGO_ACTIONS.jump.frameUrls.at(-1));
+    expect(getIchigoPresentation("ko", 1, 100, 0).frameUrl)
+      .toBe(ICHIGO_ACTIONS.ko.frameUrls.at(-1));
+  });
+
+  it("mirrors both the texture and its non-centered origin", () => {
+    const right = getIchigoPresentation("idle", 1, 0, 0);
+    const left = getIchigoPresentation("idle", -1, 0, 0);
+
+    expect(right.flipX).toBe(false);
+    expect(left.flipX).toBe(true);
+    expect(right.originX).toBe(ICHIGO_TEXTURE_ORIGIN.x);
+    expect(left.originX).toBe(1 - ICHIGO_TEXTURE_ORIGIN.x);
+    expect(left.originY).toBe(right.originY);
+  });
+});

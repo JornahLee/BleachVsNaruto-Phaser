@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 
+import { ICHIGO_ACTIONS, ICHIGO_FRAME_TEXTURE_KEY } from "../data/ichigo";
 import { BattleDebugView } from "../debug/BattleDebugView";
 import { BattleSimulation, SIMULATION_HZ } from "../game/BattleSimulation";
 import { KeyboardInputSource } from "../input/KeyboardInputSource";
@@ -20,6 +21,14 @@ export class BattleScene extends Phaser.Scene {
 
   constructor() {
     super("battle");
+  }
+
+  preload(): void {
+    for (const action of Object.values(ICHIGO_ACTIONS)) {
+      for (const url of action.frameUrls) {
+        this.load.image(ICHIGO_FRAME_TEXTURE_KEY(url), url);
+      }
+    }
   }
 
   create(): void {
@@ -44,7 +53,7 @@ export class BattleScene extends Phaser.Scene {
       this.add.rectangle(10, 51, 200, 10, 0x3b82f6).setOrigin(0, 0.5),
       this.add.rectangle(590, 51, 200, 10, 0xf97316).setOrigin(1, 0.5),
     ];
-    this.fighterViews = [new FighterView(this, 0x3b82f6), new FighterView(this, 0xf97316)];
+    this.fighterViews = [new FighterView(this), new FighterView(this)];
     this.debugView = new BattleDebugView(this);
     this.koText = this.add
       .text(300, 175, "KO", {
@@ -86,7 +95,7 @@ export class BattleScene extends Phaser.Scene {
     snapshot.fighters.forEach((fighter, index) => {
       this.fighterViews[index].render(
         fighter,
-        this.simulation.getHurtbox(fighter.id),
+        snapshot.frame,
         this.debugVisible,
       );
       this.healthBars[index].displayWidth =

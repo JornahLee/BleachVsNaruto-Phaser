@@ -170,4 +170,35 @@ describe("BattleSimulation", () => {
   it("keeps the verified hitstun duration explicitly confirmed", () => {
     expect(DEFAULT_BATTLE_CONFIG.fighter.attack.provenance.hitstun).toBe("confirmed");
   });
+
+  it("completes the move, attack, hit, KO, and reset MVP loop", () => {
+    const simulation = new BattleSimulation(closeRangeConfig());
+    let frame = 0;
+
+    simulation.step(input(frame++, { left: true }));
+    expect(simulation.snapshot.fighters[0].state).toBe("walk");
+
+    for (let attack = 0; attack < 3; attack += 1) {
+      simulation.step(input(frame++, { attackPressed: true }));
+      for (let actionFrame = 1; actionFrame < 13; actionFrame += 1) {
+        simulation.step(input(frame++));
+      }
+      if (attack < 2) {
+        for (let chaseFrame = 0; chaseFrame < 6; chaseFrame += 1) {
+          simulation.step(input(frame++, { right: true }));
+        }
+      }
+    }
+
+    expect(simulation.snapshot.fighters[1].hp).toBe(0);
+    expect(simulation.snapshot.fighters[1].state).toBe("ko");
+
+    simulation.reset();
+    expect(simulation.snapshot.frame).toBe(-1);
+    expect(simulation.snapshot.fighters.map(({ hp, state }) => ({ hp, state })))
+      .toEqual([
+        { hp: 100, state: "idle" },
+        { hp: 100, state: "idle" },
+      ]);
+  });
 });

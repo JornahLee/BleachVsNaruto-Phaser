@@ -63,6 +63,9 @@ export const ICHIGO_ACTIONS: Readonly<Record<IchigoActionId, IchigoAction>> = {
   },
 };
 
+export const ICHIGO_FRAME_TEXTURE_KEY = (url: string): string =>
+  `ichigo:${url}`;
+
 export const ICHIGO_ATTACK_EVIDENCE = {
   totalFrames: 12,
   activeFrames: [4, 6] as const,
