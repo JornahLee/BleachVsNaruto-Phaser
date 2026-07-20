@@ -1,2 +1,6 @@
 /S死神VS火影2.0/
 /tools/
+/node_modules/
+/dist/
+/coverage/
+*.log
