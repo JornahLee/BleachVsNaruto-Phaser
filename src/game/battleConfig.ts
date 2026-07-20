@@ -27,13 +27,12 @@ export const DEFAULT_BATTLE_CONFIG: BattleConfig = {
         height: 78.58,
       },
       damage: 40,
-      // k1tm=300 is confirmed, but its old-engine unit is not. This duration
-      // is deliberately provisional until stage 4B traces its consumer.
-      hitstunFrames: 10,
+      // The original hit detector converts k1tm=300 ms to 30 Hz frames.
+      hitstunFrames: 9,
       knockbackX: 3,
       knockbackY: 0,
       provenance: {
-        hitstun: "provisional",
+        hitstun: "confirmed",
       },
     },
   },

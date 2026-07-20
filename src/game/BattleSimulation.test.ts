@@ -114,7 +114,7 @@ describe("BattleSimulation", () => {
     const target = simulation.snapshot.fighters[1];
     expect(target.state).toBe("hitstun");
     expect(target.vx).toBe(3);
-    expect(target.hitstunRemaining).toBe(9);
+    expect(target.hitstunRemaining).toBe(8);
   });
 
   it("keeps fighters inside the stage and lands jumps on the ground", () => {
@@ -167,7 +167,7 @@ describe("BattleSimulation", () => {
     expect(first.snapshot).toEqual(second.snapshot);
   });
 
-  it("keeps the unverified hitstun duration explicitly provisional", () => {
-    expect(DEFAULT_BATTLE_CONFIG.fighter.attack.provenance.hitstun).toBe("provisional");
+  it("keeps the verified hitstun duration explicitly confirmed", () => {
+    expect(DEFAULT_BATTLE_CONFIG.fighter.attack.provenance.hitstun).toBe("confirmed");
   });
 });

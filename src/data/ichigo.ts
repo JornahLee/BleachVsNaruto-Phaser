@@ -1,0 +1,75 @@
+export type IchigoActionId =
+  | "idle"
+  | "walk"
+  | "jump"
+  | "attack"
+  | "hit"
+  | "ko";
+
+export type IchigoAction = {
+  sourceLabel: string;
+  sourceFrames: readonly [start: number, end: number];
+  frameUrls: readonly string[];
+  loop: boolean;
+};
+
+const frameUrl = (frame: number): string =>
+  `/assets/ichigo/frames/DefineSprite_274/${frame}.png`;
+
+const frameRange = (start: number, end: number): readonly string[] =>
+  Array.from({ length: end - start + 1 }, (_, index) => frameUrl(start + index));
+
+export const ICHIGO_ASSET_ORIGIN = {
+  x: 197.4,
+  y: 336.55,
+} as const;
+
+export const ICHIGO_ACTIONS: Readonly<Record<IchigoActionId, IchigoAction>> = {
+  idle: {
+    sourceLabel: "站立",
+    sourceFrames: [1, 9],
+    frameUrls: frameRange(1, 9),
+    loop: true,
+  },
+  walk: {
+    sourceLabel: "走",
+    sourceFrames: [10, 19],
+    frameUrls: frameRange(10, 19),
+    loop: true,
+  },
+  jump: {
+    sourceLabel: "跳",
+    sourceFrames: [40, 55],
+    frameUrls: frameRange(40, 55),
+    loop: false,
+  },
+  attack: {
+    sourceLabel: "砍1",
+    sourceFrames: [146, 157],
+    frameUrls: frameRange(146, 157),
+    loop: false,
+  },
+  hit: {
+    sourceLabel: "被打",
+    sourceFrames: [617, 629],
+    frameUrls: frameRange(617, 629),
+    loop: false,
+  },
+  ko: {
+    sourceLabel: "失败",
+    sourceFrames: [811, 840],
+    frameUrls: frameRange(811, 840),
+    loop: false,
+  },
+};
+
+export const ICHIGO_ATTACK_EVIDENCE = {
+  totalFrames: 12,
+  activeFrames: [4, 6] as const,
+  damage: 40,
+  hitstunFrames: 9,
+  knockbackX: 3,
+  knockbackY: 0,
+  hitReaction: "被打",
+  provenance: "confirmed",
+} as const;
