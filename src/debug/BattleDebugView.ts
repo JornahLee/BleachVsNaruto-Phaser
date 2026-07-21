@@ -29,8 +29,15 @@ export class BattleDebugView {
     this.text.setText([
       `frame ${snapshot.frame}`,
       ...snapshot.fighters.map(
-        (fighter) =>
-          `${fighter.id} ${fighter.state} action=${fighter.actionFrame} face=${fighter.facing}`,
+        (fighter) => {
+          const attack = fighter.attackStage === null
+            ? null
+            : simulation.config.fighter.attacks[fighter.attackStage - 1];
+          const chain = attack?.chainFrame ?? null;
+          return `${fighter.id} ${fighter.state} action=${fighter.actionFrame} face=${fighter.facing}` +
+            ` combo=${fighter.attackStage ?? "-"} chain=${chain ?? "-"}` +
+            ` open=${chain === fighter.actionFrame ? "yes" : "no"}`;
+        },
       ),
       ...snapshot.fighters.map(
         (fighter) =>

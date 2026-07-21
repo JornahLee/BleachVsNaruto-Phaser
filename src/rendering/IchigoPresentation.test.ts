@@ -16,11 +16,20 @@ describe("Ichigo presentation", () => {
 
   it("uses the battle action frame for attacks and hit reactions", () => {
     expect(getIchigoPresentation("attack", 1, 99, 5).frameUrl)
-      .toBe(ICHIGO_ACTIONS.attack.frameUrls[5]);
+      .toBe(ICHIGO_ACTIONS.attack1.frameUrls[5]);
     expect(getIchigoPresentation("hitstun", 1, 99, 3).frameUrl)
       .toBe(ICHIGO_ACTIONS.hit.frameUrls[3]);
     expect(getIchigoPresentation("guardHit", 1, 99, 4).frameUrl)
       .toBe(ICHIGO_ACTIONS.guardHit.frameUrls[4]);
+  });
+
+  it("selects each attack stage and its local action frame", () => {
+    expect(getIchigoPresentation("attack", 1, 99, 4, 1).frameUrl)
+      .toBe(ICHIGO_ACTIONS.attack1.frameUrls[4]);
+    expect(getIchigoPresentation("attack", 1, 99, 5, 2).frameUrl)
+      .toBe(ICHIGO_ACTIONS.attack2.frameUrls[5]);
+    expect(getIchigoPresentation("attack", 1, 99, 7, 3).frameUrl)
+      .toBe(ICHIGO_ACTIONS.attack3.frameUrls[7]);
   });
 
   it("enters guard and holds its sourced final pose", () => {

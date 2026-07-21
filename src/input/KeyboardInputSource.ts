@@ -59,6 +59,7 @@ export class KeyboardInputSource {
     input.left = keys.left.isDown;
     input.right = keys.right.isDown;
     input.defend = keys.defend.isDown;
+    input.attack = keys.attack.isDown;
     input.jumpPressed = keys.jump.isDown && !this.jumpHeld[index];
     input.attackPressed = keys.attack.isDown && !this.attackHeld[index];
     this.jumpHeld[index] = keys.jump.isDown;

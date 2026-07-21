@@ -27,12 +27,12 @@ const createBaselineRecording = (): ReplayRecording => {
     const player2 = released();
     player1.right = frame < 35;
     player1.jumpPressed = frame === 8;
-    player1.attackPressed = frame === 38 || frame === 72;
-    player1.attack = player1.attackPressed;
+    player1.attackPressed = frame === 38 || frame === 92;
+    player1.attack = (frame >= 38 && frame <= 56) || frame === 92;
     player2.left = frame >= 10 && frame < 28;
     player2.defend = frame >= 34 && frame < 65;
-    player2.attackPressed = frame === 42 || frame === 76;
-    player2.attack = player2.attackPressed;
+    player2.attackPressed = frame === 76;
+    player2.attack = frame >= 76 && frame <= 94;
     recorder.record({ frame, player1, player2 });
   }
   return recorder.finish();
@@ -98,6 +98,12 @@ describe("battle replay", () => {
     source.reset();
     while (source.hasNext) simulation.step(source.read());
     expect(createBattleDigest(simulation.snapshot)).toEqual(firstFinal);
+  });
+
+  it("includes a complete three-stage combo in the baseline", () => {
+    const digests = replay(createBaselineRecording());
+    expect(digests.some((digest) => digest.fighters[0].attackStage === 2)).toBe(true);
+    expect(digests.some((digest) => digest.fighters[0].attackStage === 3)).toBe(true);
   });
 
   it.each([30, 60, 144])(

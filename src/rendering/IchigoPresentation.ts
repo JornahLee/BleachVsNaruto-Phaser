@@ -3,13 +3,13 @@ import {
   ICHIGO_ASSET_ORIGIN,
   type IchigoActionId,
 } from "../data/ichigo";
-import type { Facing, FighterState } from "../game/types";
+import type { Facing, FighterState, FighterSnapshot } from "../game/types";
 
 const ACTION_BY_STATE: Readonly<Record<FighterState, IchigoActionId>> = {
   idle: "idle",
   walk: "walk",
   jump: "jump",
-  attack: "attack",
+  attack: "attack1",
   defend: "defend",
   guardHit: "guardHit",
   hitstun: "hit",
@@ -34,8 +34,11 @@ export const getIchigoPresentation = (
   facing: Facing,
   stateFrame: number,
   actionFrame: number,
+  attackStage: FighterSnapshot["attackStage"] = null,
 ): IchigoPresentation => {
-  const actionId = ACTION_BY_STATE[state];
+  const actionId = state === "attack" && attackStage !== null
+    ? (`attack${attackStage}` as const)
+    : ACTION_BY_STATE[state];
   const action = ICHIGO_ACTIONS[actionId];
   const sourceFrame = state === "attack" || state === "guardHit" || state === "hitstun"
     ? actionFrame

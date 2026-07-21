@@ -2,7 +2,9 @@ export type IchigoActionId =
   | "idle"
   | "walk"
   | "jump"
-  | "attack"
+  | "attack1"
+  | "attack2"
+  | "attack3"
   | "defend"
   | "guardHit"
   | "hit"
@@ -45,10 +47,22 @@ export const ICHIGO_ACTIONS: Readonly<Record<IchigoActionId, IchigoAction>> = {
     frameUrls: frameRange(40, 55),
     loop: false,
   },
-  attack: {
+  attack1: {
     sourceLabel: "砍1",
     sourceFrames: [146, 157],
     frameUrls: frameRange(146, 157),
+    loop: false,
+  },
+  attack2: {
+    sourceLabel: "砍2",
+    sourceFrames: [163, 180],
+    frameUrls: frameRange(163, 180),
+    loop: false,
+  },
+  attack3: {
+    sourceLabel: "砍3",
+    sourceFrames: [182, 202],
+    frameUrls: frameRange(182, 202),
     loop: false,
   },
   defend: {

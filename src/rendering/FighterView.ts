@@ -39,6 +39,7 @@ export class FighterView {
       fighter.facing,
       elapsedFrames,
       fighter.actionFrame,
+      fighter.attackStage,
     );
 
     this.sprite

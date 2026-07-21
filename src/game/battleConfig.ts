@@ -6,7 +6,7 @@ export const DEFAULT_BATTLE_CONFIG: BattleConfig = {
   player1StartX: 180,
   player2StartX: 420,
   fighter: {
-    maxHp: 100,
+    maxHp: 1000,
     moveSpeed: 5,
     jumpSpeed: 12,
     gravity: 1,
