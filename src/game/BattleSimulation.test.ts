@@ -7,6 +7,7 @@ import type { BattleConfig, FrameInput, PlayerInput } from "./types";
 const NONE: PlayerInput = {
   left: false,
   right: false,
+  defend: false,
   jumpPressed: false,
   attackPressed: false,
 };
@@ -117,6 +118,160 @@ describe("BattleSimulation", () => {
     expect(target.hitstunRemaining).toBe(8);
   });
 
+  it("guards overlapping attacks from either side without a facing check", () => {
+    const front = new BattleSimulation(closeRangeConfig());
+    front.step(input(0, { attackPressed: true }, { defend: true }));
+    for (let frame = 1; frame <= 4; frame += 1) {
+      front.step(input(frame, {}, { defend: true }));
+    }
+    expect(front.snapshot.fighters[1].hp).toBe(96);
+    expect(front.snapshot.fighters[1].state).toBe("guardHit");
+
+    const behind = new BattleSimulation({
+      ...closeRangeConfig(),
+      player1StartX: 300,
+      player2StartX: 250,
+    });
+    behind.step(input(0, { attackPressed: true }, { defend: true }));
+    for (let frame = 1; frame <= 4; frame += 1) {
+      behind.step(input(frame, {}, { defend: true }));
+    }
+    expect(behind.snapshot.fighters[1].hp).toBe(96);
+    expect(behind.snapshot.fighters[1].state).toBe("guardHit");
+  });
+
+  it("takes a normal hit when guard is absent or attack strength breaks guard", () => {
+    const absent = new BattleSimulation(closeRangeConfig());
+    absent.step(input(0, { attackPressed: true }));
+    advance(absent, 1, 4);
+    expect(absent.snapshot.fighters[1].hp).toBe(60);
+    expect(absent.snapshot.fighters[1].state).toBe("hitstun");
+
+    const broken = new BattleSimulation(closeRangeConfig({ guardStrength: 11 }));
+    broken.step(input(0, { attackPressed: true }, { defend: true }));
+    for (let frame = 1; frame <= 4; frame += 1) {
+      broken.step(input(frame, {}, { defend: true }));
+    }
+    expect(broken.snapshot.fighters[1].hp).toBe(60);
+    expect(broken.snapshot.fighters[1].state).toBe("hitstun");
+  });
+
+  it("uses configured chip damage, guard reaction, and horizontal knockback", () => {
+    const simulation = new BattleSimulation(closeRangeConfig());
+    simulation.step(input(0, { attackPressed: true }, { defend: true }));
+    for (let frame = 1; frame <= 4; frame += 1) {
+      simulation.step(input(frame, {}, { defend: true }));
+    }
+    const hitX = simulation.snapshot.fighters[1].x;
+    expect(simulation.snapshot.fighters[1]).toMatchObject({
+      hp: 96,
+      state: "guardHit",
+      vy: 0,
+      guardHitRemaining: 8,
+      guardKnockbackRemaining: 5,
+    });
+
+    advance(simulation, 5, 9);
+    expect(simulation.snapshot.fighters[1].x).toBe(hitX + 15);
+    expect(simulation.snapshot.fighters[1].vx).toBe(0);
+    expect(simulation.snapshot.fighters[1].guardKnockbackRemaining).toBe(0);
+  });
+
+  it("blocks movement, jump, and attack while defend is held", () => {
+    const simulation = new BattleSimulation(closeRangeConfig());
+    const startX = simulation.snapshot.fighters[1].x;
+    simulation.step(input(0, {}, {
+      left: true,
+      defend: true,
+      jumpPressed: true,
+      attackPressed: true,
+    }));
+    expect(simulation.snapshot.fighters[1]).toMatchObject({
+      x: startX,
+      y: DEFAULT_BATTLE_CONFIG.groundY,
+      state: "attack",
+    });
+
+    const held = new BattleSimulation(closeRangeConfig());
+    held.step(input(0, {}, { defend: true }));
+    held.step(input(1, {}, {
+      left: true,
+      defend: true,
+      jumpPressed: true,
+      attackPressed: true,
+    }));
+    expect(held.snapshot.fighters[1]).toMatchObject({
+      x: startX,
+      y: DEFAULT_BATTLE_CONFIG.groundY,
+      state: "defend",
+      attackInstance: null,
+    });
+  });
+
+  it("cannot enter guard in the air and exits guard when released", () => {
+    const simulation = new BattleSimulation(closeRangeConfig());
+    simulation.step(input(0, {}, { jumpPressed: true }));
+    simulation.step(input(1, {}, { defend: true }));
+    expect(simulation.snapshot.fighters[1].state).toBe("jump");
+
+    simulation.reset();
+    simulation.step(input(0, {}, { defend: true }));
+    expect(simulation.snapshot.fighters[1].state).toBe("defend");
+    simulation.step(input(1));
+    expect(simulation.snapshot.fighters[1].state).toBe("idle");
+  });
+
+  it("can re-enter held guard after the sourced guard-hit recovery point", () => {
+    const simulation = new BattleSimulation(closeRangeConfig());
+    simulation.step(input(0, { attackPressed: true }, { defend: true }));
+    for (let frame = 1; frame <= 8; frame += 1) {
+      simulation.step(input(frame, {}, { defend: true }));
+    }
+    expect(simulation.snapshot.fighters[1].state).toBe("guardHit");
+    simulation.step(input(9, {}, { defend: true }));
+    expect(simulation.snapshot.fighters[1].state).toBe("defend");
+  });
+
+  it("allows chip damage to KO and keeps guard knockback inside the stage", () => {
+    const simulation = new BattleSimulation({
+      ...closeRangeConfig({ damage: 1000 }),
+      player1StartX: 535,
+      player2StartX: 570,
+    });
+    simulation.step(input(0, { attackPressed: true }, { defend: true }));
+    for (let frame = 1; frame <= 4; frame += 1) {
+      simulation.step(input(frame, {}, { defend: true }));
+    }
+    const target = simulation.snapshot.fighters[1];
+    expect(target.hp).toBe(0);
+    expect(target.state).toBe("ko");
+    expect(simulation.getHurtbox("player2").x + simulation.getHurtbox("player2").width)
+      .toBeLessThanOrEqual(simulation.config.width);
+  });
+
+  it("settles attack versus guard symmetrically for either player order", () => {
+    const player1Attacks = new BattleSimulation(closeRangeConfig());
+    player1Attacks.step(input(0, { attackPressed: true }, { defend: true }));
+    for (let frame = 1; frame <= 4; frame += 1) {
+      player1Attacks.step(input(frame, {}, { defend: true }));
+    }
+
+    const player2Attacks = new BattleSimulation(closeRangeConfig());
+    player2Attacks.step(input(0, { defend: true }, { attackPressed: true }));
+    for (let frame = 1; frame <= 4; frame += 1) {
+      player2Attacks.step(input(frame, { defend: true }));
+    }
+
+    expect(player1Attacks.snapshot.fighters.map(({ hp, state }) => ({ hp, state }))).toEqual([
+      { hp: 100, state: "attack" },
+      { hp: 96, state: "guardHit" },
+    ]);
+    expect(player2Attacks.snapshot.fighters.map(({ hp, state }) => ({ hp, state }))).toEqual([
+      { hp: 96, state: "guardHit" },
+      { hp: 100, state: "attack" },
+    ]);
+  });
+
   it("keeps fighters inside the stage and lands jumps on the ground", () => {
     const simulation = new BattleSimulation();
     for (let frame = 0; frame < 100; frame += 1) {
@@ -160,7 +315,7 @@ describe("BattleSimulation", () => {
       const frameInput = input(frame, {
         right: frame < 3,
         attackPressed: frame === 3,
-      });
+      }, { defend: frame >= 4 && frame < 10 });
       first.step(frameInput);
       second.step(frameInput);
     }

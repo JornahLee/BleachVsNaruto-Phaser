@@ -12,6 +12,7 @@ type ControlKeys = {
 const releasedInput = (): PlayerInput => ({
   left: false,
   right: false,
+  defend: false,
   jumpPressed: false,
   attackPressed: false,
 });

@@ -11,6 +11,8 @@ export type FighterDigest = {
   facing: Facing;
   attackInstance: number | null;
   hitstunRemaining: number;
+  guardHitRemaining: number;
+  guardKnockbackRemaining: number;
 };
 
 export type BattleDigest = {
@@ -27,7 +29,7 @@ export type DigestDifference = {
 export const createBattleDigest = (snapshot: BattleSnapshot): BattleDigest => ({
   frame: snapshot.frame,
   fighters: snapshot.fighters.map(
-    ({ x, y, vx, vy, hp, state, actionFrame, facing, attackInstance, hitstunRemaining }) => ({
+    ({
       x,
       y,
       vx,
@@ -38,6 +40,21 @@ export const createBattleDigest = (snapshot: BattleSnapshot): BattleDigest => ({
       facing,
       attackInstance,
       hitstunRemaining,
+      guardHitRemaining,
+      guardKnockbackRemaining,
+    }) => ({
+      x,
+      y,
+      vx,
+      vy,
+      hp,
+      state,
+      actionFrame,
+      facing,
+      attackInstance,
+      hitstunRemaining,
+      guardHitRemaining,
+      guardKnockbackRemaining,
     }),
   ) as [FighterDigest, FighterDigest],
 });

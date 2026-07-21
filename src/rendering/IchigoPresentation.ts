@@ -10,6 +10,9 @@ const ACTION_BY_STATE: Readonly<Record<FighterState, IchigoActionId>> = {
   walk: "walk",
   jump: "jump",
   attack: "attack",
+  // Stage 6C replaces these fallbacks with the sourced guard frames.
+  defend: "idle",
+  guardHit: "hit",
   hitstun: "hit",
   ko: "ko",
 };

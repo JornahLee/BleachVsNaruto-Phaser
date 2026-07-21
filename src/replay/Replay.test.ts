@@ -14,6 +14,7 @@ import { ReplayRecorder, type ReplayRecording } from "./ReplayRecorder";
 const released = (): PlayerInput => ({
   left: false,
   right: false,
+  defend: false,
   jumpPressed: false,
   attackPressed: false,
 });

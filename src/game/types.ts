@@ -1,6 +1,14 @@
 export type FighterId = "player1" | "player2";
 export type Facing = -1 | 1;
-export type FighterState = "idle" | "walk" | "jump" | "attack" | "hitstun" | "ko";
+export type FighterState =
+  | "idle"
+  | "walk"
+  | "jump"
+  | "attack"
+  | "defend"
+  | "guardHit"
+  | "hitstun"
+  | "ko";
 
 export type Rect = {
   x: number;
@@ -12,6 +20,7 @@ export type Rect = {
 export type PlayerInput = {
   left: boolean;
   right: boolean;
+  defend: boolean;
   jumpPressed: boolean;
   attackPressed: boolean;
 };
@@ -30,9 +39,19 @@ export type AttackConfig = {
   hitstunFrames: number;
   knockbackX: number;
   knockbackY: number;
+  guardStrength: number;
   provenance: {
     hitstun: "confirmed" | "provisional";
   };
+};
+
+export type GuardConfig = {
+  strengthThreshold: number;
+  chipDamageRatio: number;
+  hitFrames: number;
+  reenterFrame: number;
+  knockbackFrames: number;
+  hurtbox: Rect;
 };
 
 export type FighterConfig = {
@@ -42,6 +61,7 @@ export type FighterConfig = {
   gravity: number;
   hurtbox: Rect;
   attack: AttackConfig;
+  guard: GuardConfig;
 };
 
 export type BattleConfig = {
@@ -64,6 +84,8 @@ export type FighterSnapshot = {
   facing: Facing;
   attackInstance: number | null;
   hitstunRemaining: number;
+  guardHitRemaining: number;
+  guardKnockbackRemaining: number;
 };
 
 export type BattleSnapshot = {

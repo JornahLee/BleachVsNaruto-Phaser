@@ -31,8 +31,23 @@ export const DEFAULT_BATTLE_CONFIG: BattleConfig = {
       hitstunFrames: 9,
       knockbackX: 3,
       knockbackY: 0,
+      guardStrength: 1,
       provenance: {
         hitstun: "confirmed",
+      },
+    },
+    guard: {
+      strengthThreshold: 10,
+      chipDamageRatio: 0.1,
+      // Source frames 605-613; holding defend may re-enter on source frame 610.
+      hitFrames: 9,
+      reenterFrame: 5,
+      knockbackFrames: 5,
+      hurtbox: {
+        x: -3.25,
+        y: -29.35,
+        width: 30.59,
+        height: 52.29,
       },
     },
   },

@@ -77,7 +77,11 @@ export class BattleSimulation {
   }
 
   getHurtbox(id: FighterId): Rect {
-    return this.toWorldRect(this.findFighter(id), this.config.fighter.hurtbox);
+    const fighter = this.findFighter(id);
+    const local = fighter.state === "defend" || fighter.state === "guardHit"
+      ? this.config.fighter.guard.hurtbox
+      : this.config.fighter.hurtbox;
+    return this.toWorldRect(fighter, local);
   }
 
   getHitbox(id: FighterId): Rect | null {
@@ -109,6 +113,8 @@ export class BattleSimulation {
       facing,
       attackInstance: null,
       hitstunRemaining: 0,
+      guardHitRemaining: 0,
+      guardKnockbackRemaining: 0,
     };
   }
 
@@ -120,9 +126,31 @@ export class BattleSimulation {
       return;
     }
 
+    if (fighter.state === "guardHit") {
+      const elapsed = this.config.fighter.guard.hitFrames - fighter.guardHitRemaining;
+      if (input.defend && elapsed >= this.config.fighter.guard.reenterFrame) {
+        fighter.state = "defend";
+        fighter.actionFrame = 0;
+        fighter.guardHitRemaining = 0;
+        fighter.guardKnockbackRemaining = 0;
+        fighter.vx = 0;
+      }
+      return;
+    }
+
     if (fighter.state === "attack") {
       fighter.actionFrame += 1;
       return;
+    }
+
+    if (fighter.state === "defend") {
+      fighter.vx = 0;
+      if (input.defend) {
+        fighter.actionFrame += 1;
+        return;
+      }
+      fighter.state = "idle";
+      fighter.actionFrame = 0;
     }
 
     if (startsAttack) {
@@ -135,6 +163,13 @@ export class BattleSimulation {
 
     const direction = Number(input.right) - Number(input.left);
     fighter.vx = direction * this.config.fighter.moveSpeed;
+
+    if (fighter.y === this.config.groundY && input.defend) {
+      fighter.state = "defend";
+      fighter.actionFrame = 0;
+      fighter.vx = 0;
+      return;
+    }
 
     if (fighter.y === this.config.groundY && input.jumpPressed) {
       fighter.vy = -this.config.fighter.jumpSpeed;
@@ -165,7 +200,16 @@ export class BattleSimulation {
     fighter.x += fighter.vx;
     fighter.y += fighter.vy;
 
-    const hurtbox = this.config.fighter.hurtbox;
+    if (fighter.state === "guardHit" && fighter.guardKnockbackRemaining > 0) {
+      fighter.guardKnockbackRemaining -= 1;
+      if (fighter.guardKnockbackRemaining === 0) {
+        fighter.vx = 0;
+      }
+    }
+
+    const hurtbox = fighter.state === "defend" || fighter.state === "guardHit"
+      ? this.config.fighter.guard.hurtbox
+      : this.config.fighter.hurtbox;
     const leftExtent = fighter.facing === 1 ? hurtbox.x : -hurtbox.x - hurtbox.width;
     const rightExtent = leftExtent + hurtbox.width;
     fighter.x = Math.max(-leftExtent, Math.min(this.config.width - rightExtent, fighter.x));
@@ -181,10 +225,10 @@ export class BattleSimulation {
 
   private updateFacing(): void {
     const [player1, player2] = this.fighters;
-    if (player1.state !== "attack" && player1.state !== "hitstun" && player1.state !== "ko") {
+    if (!this.locksFacing(player1.state)) {
       player1.facing = player1.x <= player2.x ? 1 : -1;
     }
-    if (player2.state !== "attack" && player2.state !== "hitstun" && player2.state !== "ko") {
+    if (!this.locksFacing(player2.state)) {
       player2.facing = player2.x >= player1.x ? -1 : 1;
     }
   }
@@ -218,10 +262,28 @@ export class BattleSimulation {
 
     for (const hit of hits) {
       const attack = this.config.fighter.attack;
-      hit.target.hp = Math.max(0, hit.target.hp - attack.damage);
+      const guarded = hit.target.state === "defend" &&
+        attack.guardStrength <= this.config.fighter.guard.strengthThreshold;
+      const damage = guarded
+        ? attack.damage * this.config.fighter.guard.chipDamageRatio
+        : attack.damage;
+      hit.target.hp = Math.max(0, hit.target.hp - damage);
       if (hit.target.hp === 0) {
         hit.target.state = "ko";
         hit.target.vx = 0;
+        hit.target.vy = 0;
+        hit.target.attackInstance = null;
+        hit.target.guardHitRemaining = 0;
+        hit.target.guardKnockbackRemaining = 0;
+        continue;
+      }
+
+      if (guarded) {
+        hit.target.state = "guardHit";
+        hit.target.actionFrame = 0;
+        hit.target.guardHitRemaining = this.config.fighter.guard.hitFrames;
+        hit.target.guardKnockbackRemaining = this.config.fighter.guard.knockbackFrames;
+        hit.target.vx = hit.attacker.facing * attack.knockbackX;
         hit.target.vy = 0;
         hit.target.attackInstance = null;
         continue;
@@ -233,6 +295,8 @@ export class BattleSimulation {
       hit.target.vx = hit.attacker.facing * attack.knockbackX;
       hit.target.vy = -attack.knockbackY;
       hit.target.attackInstance = null;
+      hit.target.guardHitRemaining = 0;
+      hit.target.guardKnockbackRemaining = 0;
     }
   }
 
@@ -247,6 +311,14 @@ export class BattleSimulation {
         fighter.actionFrame += 1;
         if (fighter.hitstunRemaining <= 0) {
           fighter.state = fighter.y < this.config.groundY ? "jump" : "idle";
+          fighter.actionFrame = 0;
+          fighter.vx = 0;
+        }
+      } else if (fighter.state === "guardHit") {
+        fighter.guardHitRemaining -= 1;
+        fighter.actionFrame += 1;
+        if (fighter.guardHitRemaining <= 0) {
+          fighter.state = "idle";
           fighter.actionFrame = 0;
           fighter.vx = 0;
         }
@@ -275,6 +347,11 @@ export class BattleSimulation {
       a.y < b.y + b.height &&
       a.y + a.height > b.y
     );
+  }
+
+  private locksFacing(state: FighterSnapshot["state"]): boolean {
+    return state === "attack" || state === "defend" || state === "guardHit" ||
+      state === "hitstun" || state === "ko";
   }
 
   private findFighter(id: FighterId): FighterSnapshot {
