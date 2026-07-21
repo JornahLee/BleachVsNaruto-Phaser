@@ -29,6 +29,7 @@ const closeRangeConfig = (overrides: Partial<BattleConfig["fighter"]["attacks"][
   player2StartX: 300,
   fighter: {
     ...DEFAULT_BATTLE_CONFIG.fighter,
+    maxHp: 100,
     attacks: [
       { ...DEFAULT_BATTLE_CONFIG.fighter.attacks[0], ...overrides },
       DEFAULT_BATTLE_CONFIG.fighter.attacks[1],
@@ -98,16 +99,114 @@ describe("BattleSimulation", () => {
     });
   });
 
-  it("cannot start or chain the ground combo while airborne", () => {
+  it("starts the sourced air attack instead of a ground combo while airborne", () => {
     const simulation = new BattleSimulation();
     simulation.step(input(0, { jumpPressed: true }));
     simulation.step(input(1, { attack: true, attackPressed: true }));
 
     expect(simulation.snapshot.fighters[0]).toMatchObject({
-      state: "jump",
+      state: "airAttack",
       attackStage: null,
+      airAttackUsed: true,
+    });
+  });
+
+  it("allows only one air attack per jump and resets the limit on landing", () => {
+    const simulation = new BattleSimulation();
+    simulation.step(input(0, { jumpPressed: true }));
+    simulation.step(input(1, { attack: true }));
+    const firstInstance = simulation.snapshot.fighters[0].attackInstance;
+
+    advance(simulation, 2, 12);
+    expect(simulation.snapshot.fighters[0]).toMatchObject({
+      state: "jump",
+      airAttackUsed: true,
       attackInstance: null,
     });
+
+    simulation.step(input(13, { attack: true }));
+    expect(simulation.snapshot.fighters[0].attackInstance).toBeNull();
+
+    advance(simulation, 14, 30);
+    expect(simulation.snapshot.fighters[0]).toMatchObject({
+      state: "idle",
+      airAttackUsed: false,
+    });
+
+    simulation.step(input(31, { jumpPressed: true }));
+    simulation.step(input(32, { attack: true }));
+    expect(simulation.snapshot.fighters[0].attackInstance).not.toBe(firstInstance);
+    expect(simulation.snapshot.fighters[0].state).toBe("airAttack");
+  });
+
+  it("keeps horizontal air control during the air attack", () => {
+    const simulation = new BattleSimulation();
+    simulation.step(input(0, { jumpPressed: true }));
+    const startX = simulation.snapshot.fighters[0].x;
+    simulation.step(input(1, { attack: true, right: true }));
+    simulation.step(input(2, { left: true }));
+
+    expect(simulation.snapshot.fighters[0]).toMatchObject({
+      state: "airAttack",
+      x: startX,
+      vx: -DEFAULT_BATTLE_CONFIG.fighter.moveSpeed,
+    });
+  });
+
+  it("uses the air attack's configured hit, damage, hitstun, and knockback", () => {
+    const base = closeRangeConfig();
+    const simulation = new BattleSimulation({
+      ...base,
+      player1StartX: 250,
+      player2StartX: 300,
+      fighter: { ...base.fighter, maxHp: 200 },
+    });
+    simulation.step(input(0, { jumpPressed: true }));
+    simulation.step(input(1, { attack: true }));
+    advance(simulation, 2, 6);
+
+    expect(simulation.snapshot.fighters[1]).toMatchObject({
+      hp: 100,
+      state: "hitstun",
+      vx: 5,
+      vy: 0,
+      hitstunRemaining: 14,
+    });
+  });
+
+  it("applies the existing guard rules to the air attack", () => {
+    const base = closeRangeConfig();
+    const simulation = new BattleSimulation({
+      ...base,
+      fighter: { ...base.fighter, maxHp: 200 },
+    });
+    simulation.step(input(0, { jumpPressed: true }, { defend: true }));
+    for (let frame = 1; frame <= 17; frame += 1) {
+      simulation.step(input(frame, { attack: frame >= 12 }, { defend: true }));
+    }
+
+    expect(simulation.snapshot.fighters[1]).toMatchObject({
+      hp: 190,
+      state: "guardHit",
+      guardHitRemaining: 8,
+      vx: 5,
+      vy: 0,
+    });
+  });
+
+  it("keeps an air-attack input sequence deterministic", () => {
+    const first = new BattleSimulation(closeRangeConfig());
+    const second = new BattleSimulation(closeRangeConfig());
+    for (let frame = 0; frame <= 20; frame += 1) {
+      const frameInput = input(frame, {
+        jumpPressed: frame === 0,
+        attack: frame >= 1 && frame <= 12,
+        right: frame >= 1 && frame <= 4,
+      });
+      first.step(frameInput);
+      second.step(frameInput);
+    }
+    expect(first.snapshot).toEqual(second.snapshot);
   });
 
   it("chains through all three stages from held attack at both check frames", () => {

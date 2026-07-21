@@ -109,6 +109,7 @@ export class BattleSimulation {
       facing,
       attackInstance: null,
       attackStage: null,
+      airAttackUsed: false,
       hitstunRemaining: 0,
       guardHitRemaining: 0,
       guardKnockbackRemaining: 0,
@@ -145,6 +146,13 @@ export class BattleSimulation {
       return;
     }
 
+    if (fighter.state === "airAttack") {
+      const direction = Number(input.right) - Number(input.left);
+      fighter.vx = direction * this.config.fighter.moveSpeed;
+      fighter.actionFrame += 1;
+      return;
+    }
+
     if (fighter.state === "defend") {
       fighter.vx = 0;
       if (input.defend) {
@@ -166,6 +174,19 @@ export class BattleSimulation {
 
     const direction = Number(input.right) - Number(input.left);
     fighter.vx = direction * this.config.fighter.moveSpeed;
+
+    if (
+      fighter.y < this.config.groundY &&
+      input.attack &&
+      !fighter.airAttackUsed
+    ) {
+      fighter.state = "airAttack";
+      fighter.actionFrame = 0;
+      fighter.attackInstance = this.nextAttackInstance++;
+      fighter.attackStage = null;
+      fighter.airAttackUsed = true;
+      return;
+    }
 
     if (fighter.y === this.config.groundY && input.defend) {
       fighter.state = "defend";
@@ -225,8 +246,12 @@ export class BattleSimulation {
     if (fighter.y >= this.config.groundY) {
       fighter.y = this.config.groundY;
       fighter.vy = 0;
-      if (fighter.state === "jump") {
+      fighter.airAttackUsed = false;
+      if (fighter.state === "jump" || fighter.state === "airAttack") {
         fighter.state = fighter.vx === 0 ? "idle" : "walk";
+        fighter.actionFrame = 0;
+        fighter.attackInstance = null;
+        fighter.attackStage = null;
       }
     }
   }
@@ -303,7 +328,7 @@ export class BattleSimulation {
       hit.target.actionFrame = 0;
       hit.target.hitstunRemaining = attack.hitstunFrames;
       hit.target.vx = hit.attacker.facing * attack.knockbackX;
-      hit.target.vy = -attack.knockbackY;
+      hit.target.vy = attack.knockbackY === 0 ? 0 : -attack.knockbackY;
       hit.target.attackInstance = null;
       hit.target.attackStage = null;
       hit.target.guardHitRemaining = 0;
@@ -343,10 +368,12 @@ export class BattleSimulation {
     const attack = this.getAttack(fighter);
     if (attack === null) return false;
     const [start, end] = attack.activeFrames;
-    return fighter.state === "attack" && fighter.actionFrame >= start && fighter.actionFrame < end;
+    return (fighter.state === "attack" || fighter.state === "airAttack") &&
+      fighter.actionFrame >= start && fighter.actionFrame < end;
   }
 
   private getAttack(fighter: FighterSnapshot) {
+    if (fighter.state === "airAttack") return this.config.fighter.airAttack;
     return fighter.state === "attack" && fighter.attackStage !== null
       ? this.config.fighter.attacks[fighter.attackStage - 1]
       : null;
@@ -371,8 +398,8 @@ export class BattleSimulation {
   }
 
   private locksFacing(state: FighterSnapshot["state"]): boolean {
-    return state === "attack" || state === "defend" || state === "guardHit" ||
-      state === "hitstun" || state === "ko";
+    return state === "attack" || state === "airAttack" || state === "defend" ||
+      state === "guardHit" || state === "hitstun" || state === "ko";
   }
 
   private findFighter(id: FighterId): FighterSnapshot {

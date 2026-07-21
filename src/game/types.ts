@@ -4,6 +4,7 @@ export type FighterState =
   | "idle"
   | "walk"
   | "jump"
+  | "airAttack"
   | "attack"
   | "defend"
   | "guardHit"
@@ -67,6 +68,7 @@ export type FighterConfig = {
   gravity: number;
   hurtbox: Rect;
   attacks: readonly [AttackConfig, AttackConfig, AttackConfig];
+  airAttack: AttackConfig;
   guard: GuardConfig;
 };
 
@@ -90,6 +92,7 @@ export type FighterSnapshot = {
   facing: Facing;
   attackInstance: number | null;
   attackStage: 1 | 2 | 3 | null;
+  airAttackUsed: boolean;
   hitstunRemaining: number;
   guardHitRemaining: number;
   guardKnockbackRemaining: number;

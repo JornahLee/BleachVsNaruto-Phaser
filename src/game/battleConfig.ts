@@ -85,6 +85,31 @@ export const DEFAULT_BATTLE_CONFIG: BattleConfig = {
         movement: "provisional",
       },
     }],
+    airAttack: {
+      totalFrames: 11,
+      // Zero-based half-open interval: source action frames 132-133.
+      activeFrames: [5, 7],
+      hitbox: {
+        x: -0.85,
+        y: -24.95,
+        width: 65.02,
+        height: 49.54,
+      },
+      damage: 100,
+      // The original hit detector converts tk=500 ms to 30 Hz frames.
+      hitstunFrames: 15,
+      knockbackX: 5,
+      knockbackY: 0,
+      guardStrength: 6,
+      chainFrame: null,
+      movementFrame: -1,
+      movementX: 0,
+      provenance: {
+        hitstun: "confirmed",
+        hitbox: "confirmed",
+        movement: "confirmed",
+      },
+    },
     guard: {
       strengthThreshold: 10,
       chipDamageRatio: 0.1,

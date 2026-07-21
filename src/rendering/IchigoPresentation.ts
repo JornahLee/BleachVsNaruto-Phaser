@@ -9,6 +9,7 @@ const ACTION_BY_STATE: Readonly<Record<FighterState, IchigoActionId>> = {
   idle: "idle",
   walk: "walk",
   jump: "jump",
+  airAttack: "jump",
   attack: "attack1",
   defend: "defend",
   guardHit: "guardHit",
