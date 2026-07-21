@@ -24,6 +24,7 @@
 | --- | --- | --- | --- |
 | 一护基础动作与普通攻击 | 待整理 | [`analysis/ichigo/evidence.md`](../../analysis/ichigo/evidence.md) | 部分完成 |
 | 防御 | 待整理 | [`analysis/ichigo/defense-evidence.md`](../../analysis/ichigo/defense-evidence.md) | 一护取证完成 |
+| 空中普通攻击 | 待整理 | [`analysis/ichigo/air-attack-evidence.md`](../../analysis/ichigo/air-attack-evidence.md) | 一护取证进行中 |
 | 主程序战斗管线 | 待建立 | 《复刻可行性评估》中的初步分析 | 未开始系统归纳 |
 | 其他角色 | 待建立 | 尚无统一详细页 | 未开始 |
 | 援助与召唤物 | 待建立 | 尚无统一详细页 | 未开始 |
