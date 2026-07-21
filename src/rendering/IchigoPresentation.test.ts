@@ -19,6 +19,15 @@ describe("Ichigo presentation", () => {
       .toBe(ICHIGO_ACTIONS.attack.frameUrls[5]);
     expect(getIchigoPresentation("hitstun", 1, 99, 3).frameUrl)
       .toBe(ICHIGO_ACTIONS.hit.frameUrls[3]);
+    expect(getIchigoPresentation("guardHit", 1, 99, 4).frameUrl)
+      .toBe(ICHIGO_ACTIONS.guardHit.frameUrls[4]);
+  });
+
+  it("enters guard and holds its sourced final pose", () => {
+    expect(getIchigoPresentation("defend", 1, 0, 0).frameUrl)
+      .toBe(ICHIGO_ACTIONS.defend.frameUrls[0]);
+    expect(getIchigoPresentation("defend", 1, 99, 0).frameUrl)
+      .toBe(ICHIGO_ACTIONS.defend.frameUrls.at(-1));
   });
 
   it("holds non-looping jump and KO actions on their final frame", () => {

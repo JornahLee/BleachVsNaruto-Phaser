@@ -1,7 +1,7 @@
 import type { FrameInput, PlayerInput } from "../game/types";
 
-export const REPLAY_FORMAT_VERSION = 1;
-export const DEFAULT_CONFIG_VERSION = "ichigo-mvp-provisional-v1";
+export const REPLAY_FORMAT_VERSION = 2;
+export const DEFAULT_CONFIG_VERSION = "ichigo-defense-v1";
 
 export type ReplayRecording = {
   formatVersion: typeof REPLAY_FORMAT_VERSION;

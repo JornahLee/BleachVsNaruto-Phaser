@@ -36,6 +36,10 @@ export class BattleDebugView {
         (fighter) =>
           `  pos=(${fighter.x.toFixed(1)},${fighter.y.toFixed(1)}) vel=(${fighter.vx.toFixed(1)},${fighter.vy.toFixed(1)}) hp=${fighter.hp}`,
       ),
+      ...snapshot.fighters.map(
+        (fighter) =>
+          `  guard hit=${fighter.guardHitRemaining} push=${fighter.guardKnockbackRemaining}`,
+      ),
     ]);
 
     for (const fighter of snapshot.fighters) {

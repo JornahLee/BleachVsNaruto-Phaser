@@ -28,6 +28,7 @@ const createBaselineRecording = (): ReplayRecording => {
     player1.jumpPressed = frame === 8;
     player1.attackPressed = frame === 38 || frame === 72;
     player2.left = frame >= 10 && frame < 28;
+    player2.defend = frame >= 34 && frame < 65;
     player2.attackPressed = frame === 42 || frame === 76;
     recorder.record({ frame, player1, player2 });
   }
@@ -66,6 +67,17 @@ describe("battle replay", () => {
     expect(() =>
       recorder.record({ frame: 2, player1: released(), player2: released() }),
     ).toThrow("Expected replay frame 1");
+  });
+
+  it("records and replays held defense input in format v2", () => {
+    const recorder = new ReplayRecorder();
+    const input = released();
+    input.defend = true;
+    recorder.record({ frame: 0, player1: released(), player2: input });
+
+    const recording = recorder.finish();
+    expect(recording.formatVersion).toBe(2);
+    expect(new ReplayInputSource(recording).read().player2.defend).toBe(true);
   });
 
   it("replays the baseline identically twice and after reset", () => {

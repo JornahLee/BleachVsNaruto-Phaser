@@ -10,9 +10,8 @@ const ACTION_BY_STATE: Readonly<Record<FighterState, IchigoActionId>> = {
   walk: "walk",
   jump: "jump",
   attack: "attack",
-  // Stage 6C replaces these fallbacks with the sourced guard frames.
-  defend: "idle",
-  guardHit: "hit",
+  defend: "defend",
+  guardHit: "guardHit",
   hitstun: "hit",
   ko: "ko",
 };
@@ -38,7 +37,7 @@ export const getIchigoPresentation = (
 ): IchigoPresentation => {
   const actionId = ACTION_BY_STATE[state];
   const action = ICHIGO_ACTIONS[actionId];
-  const sourceFrame = state === "attack" || state === "hitstun"
+  const sourceFrame = state === "attack" || state === "guardHit" || state === "hitstun"
     ? actionFrame
     : stateFrame;
   const frameIndex = action.loop
