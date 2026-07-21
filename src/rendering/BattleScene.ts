@@ -41,9 +41,9 @@ export class BattleScene extends Phaser.Scene {
     this.driver = new FixedStepDriver(1000 / SIMULATION_HZ, () => this.stepSimulation());
 
     this.add.rectangle(300, 350, 600, 2, 0x64748b);
-    this.add.text(12, 10, "P1  A/D · W/S · J", { color: "#60a5fa", fontSize: "13px" });
+    this.add.text(12, 10, "P1  A/D · W/S · J · L", { color: "#60a5fa", fontSize: "13px" });
     this.add
-      .text(588, 10, "P2  ←/→ · ↑/↓ · Num1", { color: "#fb923c", fontSize: "13px" })
+      .text(588, 10, "P2  ←/→ · ↑/↓ · Num1 · Num3", { color: "#fb923c", fontSize: "13px" })
       .setOrigin(1, 0);
     this.add.text(300, 10, "R 重开 · F1 调试", { color: "#cbd5e1", fontSize: "12px" }).setOrigin(0.5, 0);
 

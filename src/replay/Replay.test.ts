@@ -35,6 +35,7 @@ const createBaselineRecording = (): ReplayRecording => {
     player2.defend = frame >= 34 && frame < 65;
     player2.attackPressed = frame === 76;
     player2.attack = frame >= 76 && frame <= 94;
+    player2.dash = frame >= 100;
     recorder.record({ frame, player1, player2 });
   }
   return recorder.finish();
@@ -114,6 +115,11 @@ describe("battle replay", () => {
     const digests = replay(createBaselineRecording());
     expect(digests.some((digest) => digest.fighters[0].state === "airAttack")).toBe(true);
     expect(digests.some((digest) => digest.fighters[0].airAttackUsed)).toBe(true);
+  });
+
+  it("includes a shunpo in the baseline", () => {
+    const digests = replay(createBaselineRecording());
+    expect(digests.some((digest) => digest.fighters[1].state === "shunpo")).toBe(true);
   });
 
   it.each([30, 60, 144])(

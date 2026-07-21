@@ -8,6 +8,7 @@ type ControlKeys = {
   defend: Phaser.Input.Keyboard.Key;
   jump: Phaser.Input.Keyboard.Key;
   attack: Phaser.Input.Keyboard.Key;
+  dash: Phaser.Input.Keyboard.Key;
 };
 
 const releasedInput = (): PlayerInput => ({
@@ -33,6 +34,7 @@ export class KeyboardInputSource {
       defend: keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S),
       jump: keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W),
       attack: keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.J),
+      dash: keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.L),
     };
     this.player2 = {
       left: keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.LEFT),
@@ -40,6 +42,7 @@ export class KeyboardInputSource {
       defend: keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.DOWN),
       jump: keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.UP),
       attack: keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.NUMPAD_ONE),
+      dash: keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.NUMPAD_THREE),
     };
   }
 
@@ -61,6 +64,7 @@ export class KeyboardInputSource {
     input.right = keys.right.isDown;
     input.defend = keys.defend.isDown;
     input.attack = keys.attack.isDown;
+    input.dash = keys.dash.isDown && !keys.jump.isDown && !keys.defend.isDown;
     input.jumpPressed = keys.jump.isDown && !this.jumpHeld[index];
     input.attackPressed = keys.attack.isDown && !this.attackHeld[index];
     this.jumpHeld[index] = keys.jump.isDown;

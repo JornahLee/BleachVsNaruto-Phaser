@@ -34,10 +34,15 @@ export class BattleDebugView {
             ? null
             : simulation.config.fighter.attacks[fighter.attackStage - 1];
           const chain = attack?.chainFrame ?? null;
+          const [moveStart, moveEnd] = simulation.config.fighter.shunpo.movementFrames;
+          const shunpoMoveRemaining = fighter.state === "shunpo"
+            ? Math.max(0, moveEnd - Math.max(fighter.actionFrame, moveStart))
+            : 0;
           return `${fighter.id} ${fighter.state} action=${fighter.actionFrame} face=${fighter.facing}` +
             ` combo=${fighter.attackStage ?? "-"} chain=${chain ?? "-"}` +
             ` open=${chain === fighter.actionFrame ? "yes" : "no"}` +
-            ` airUsed=${fighter.airAttackUsed ? "yes" : "no"}`;
+            ` airUsed=${fighter.airAttackUsed ? "yes" : "no"}` +
+            ` shunpoMove=${shunpoMoveRemaining}`;
         },
       ),
       ...snapshot.fighters.map(

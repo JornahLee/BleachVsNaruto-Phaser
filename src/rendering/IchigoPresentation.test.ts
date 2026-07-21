@@ -40,6 +40,14 @@ describe("Ichigo presentation", () => {
     expect(presentation.flipX).toBe(true);
   });
 
+  it("uses the shunpo action and battle action frame", () => {
+    const presentation = getIchigoPresentation("shunpo", -1, 99, 8);
+
+    expect(presentation.actionId).toBe("shunpo");
+    expect(presentation.frameUrl).toBe(ICHIGO_ACTIONS.shunpo.frameUrls[8]);
+    expect(presentation.flipX).toBe(true);
+  });
+
   it("enters guard and holds its sourced final pose", () => {
     expect(getIchigoPresentation("defend", 1, 0, 0).frameUrl)
       .toBe(ICHIGO_ACTIONS.defend.frameUrls[0]);

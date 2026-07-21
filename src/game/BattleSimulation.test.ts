@@ -220,11 +220,11 @@ describe("BattleSimulation", () => {
       x: startX,
     });
 
-    advance(simulation, 1, 10);
+    advance(simulation, 1, 11);
     expect(simulation.snapshot.fighters[0].x).toBe(
-      startX + DEFAULT_BATTLE_CONFIG.fighter.shunpo.movementX * 10,
+      startX + DEFAULT_BATTLE_CONFIG.fighter.shunpo.movementX * 11,
     );
-    advance(simulation, 11, 20);
+    advance(simulation, 12, 14);
     expect(simulation.snapshot.fighters[0]).toMatchObject({
       state: "idle",
       actionFrame: 0,
@@ -245,7 +245,7 @@ describe("BattleSimulation", () => {
       y: DEFAULT_BATTLE_CONFIG.groundY,
       state: "shunpo",
     });
-    advance(simulation, 11, 21);
+    advance(simulation, 11, 15);
     expect(simulation.snapshot.fighters[0].state).toBe("idle");
   });
 
@@ -268,7 +268,7 @@ describe("BattleSimulation", () => {
   it("can restart a held shunpo after recovery and stays deterministic", () => {
     const first = new BattleSimulation();
     const second = new BattleSimulation();
-    for (let frame = 0; frame <= 21; frame += 1) {
+    for (let frame = 0; frame <= 15; frame += 1) {
       const frameInput = input(frame, { dash: true });
       first.step(frameInput);
       second.step(frameInput);

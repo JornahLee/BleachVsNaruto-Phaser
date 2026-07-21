@@ -10,7 +10,7 @@ const ACTION_BY_STATE: Readonly<Record<FighterState, IchigoActionId>> = {
   walk: "walk",
   jump: "jump",
   airAttack: "airAttack",
-  shunpo: "walk",
+  shunpo: "shunpo",
   attack: "attack1",
   defend: "defend",
   guardHit: "guardHit",
@@ -42,7 +42,7 @@ export const getIchigoPresentation = (
     ? (`attack${attackStage}` as const)
     : ACTION_BY_STATE[state];
   const action = ICHIGO_ACTIONS[actionId];
-  const sourceFrame = state === "attack" || state === "airAttack" || state === "guardHit" || state === "hitstun"
+  const sourceFrame = state === "attack" || state === "airAttack" || state === "shunpo" || state === "guardHit" || state === "hitstun"
     ? actionFrame
     : stateFrame;
   const frameIndex = action.loop
