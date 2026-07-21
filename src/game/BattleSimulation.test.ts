@@ -8,6 +8,7 @@ const NONE: PlayerInput = {
   left: false,
   right: false,
   defend: false,
+  attack: false,
   jumpPressed: false,
   attackPressed: false,
 };
@@ -22,16 +23,17 @@ const input = (
   player2: { ...NONE, ...player2 },
 });
 
-const closeRangeConfig = (overrides: Partial<BattleConfig["fighter"]["attack"]> = {}): BattleConfig => ({
+const closeRangeConfig = (overrides: Partial<BattleConfig["fighter"]["attacks"][number]> = {}): BattleConfig => ({
   ...DEFAULT_BATTLE_CONFIG,
   player1StartX: 250,
   player2StartX: 300,
   fighter: {
     ...DEFAULT_BATTLE_CONFIG.fighter,
-    attack: {
-      ...DEFAULT_BATTLE_CONFIG.fighter.attack,
-      ...overrides,
-    },
+    attacks: [
+      { ...DEFAULT_BATTLE_CONFIG.fighter.attacks[0], ...overrides },
+      DEFAULT_BATTLE_CONFIG.fighter.attacks[1],
+      DEFAULT_BATTLE_CONFIG.fighter.attacks[2],
+    ],
   },
 });
 
@@ -71,12 +73,97 @@ describe("BattleSimulation", () => {
     expect(simulation.snapshot.fighters[1].hp).toBe(60);
   });
 
-  it("does not restart an attack from a held attack input", () => {
-    const simulation = new BattleSimulation(closeRangeConfig());
-    for (let frame = 0; frame < 20; frame += 1) {
-      simulation.step(input(frame, { attackPressed: true }));
+  it("does not restart after a held input completes the third stage", () => {
+    const base = closeRangeConfig();
+    const simulation = new BattleSimulation({
+      ...base,
+      fighter: { ...base.fighter, maxHp: 300 },
+    });
+    for (let frame = 0; frame < 70; frame += 1) {
+      simulation.step(input(frame, { attack: true, attackPressed: frame === 0 }));
     }
-    expect(simulation.snapshot.fighters[1].hp).toBe(60);
+    expect(simulation.snapshot.fighters[1].hp).toBe(140);
+    expect(simulation.snapshot.fighters[0].state).toBe("idle");
+  });
+
+  it("executes only the first stage when attack is not held at the chain frame", () => {
+    const simulation = new BattleSimulation();
+    simulation.step(input(0, { attackPressed: true, attack: true }));
+    advance(simulation, 1, 12);
+
+    expect(simulation.snapshot.fighters[0]).toMatchObject({
+      state: "idle",
+      attackStage: null,
+      attackInstance: null,
+    });
+  });
+
+  it("cannot start or chain the ground combo while airborne", () => {
+    const simulation = new BattleSimulation();
+    simulation.step(input(0, { jumpPressed: true }));
+    simulation.step(input(1, { attack: true, attackPressed: true }));
+
+    expect(simulation.snapshot.fighters[0]).toMatchObject({
+      state: "jump",
+      attackStage: null,
+      attackInstance: null,
+    });
+  });
+
+  it("chains through all three stages from held attack at both check frames", () => {
+    const simulation = new BattleSimulation();
+    const instances: number[] = [];
+    for (let frame = 0; frame <= 18; frame += 1) {
+      simulation.step(input(frame, { attack: true, attackPressed: frame === 0 }));
+      const fighter = simulation.snapshot.fighters[0];
+      if (fighter.attackInstance !== null && !instances.includes(fighter.attackInstance)) {
+        instances.push(fighter.attackInstance);
+      }
+    }
+
+    expect(simulation.snapshot.fighters[0]).toMatchObject({
+      state: "attack",
+      actionFrame: 0,
+      attackStage: 3,
+    });
+    expect(instances).toEqual([1, 2, 3]);
+  });
+
+  it("uses each stage's configured hit, damage, and movement data", () => {
+    const base = closeRangeConfig();
+    const simulation = new BattleSimulation({
+      ...base,
+      fighter: { ...base.fighter, maxHp: 300 },
+    });
+    const startX = simulation.snapshot.fighters[0].x;
+    for (let frame = 0; frame <= 25; frame += 1) {
+      simulation.step(input(frame, { attack: true, attackPressed: frame === 0 }));
+    }
+
+    expect(simulation.snapshot.fighters[0].x).toBe(startX + 12);
+    expect(simulation.snapshot.fighters[1]).toMatchObject({
+      hp: 140,
+      state: "hitstun",
+      vx: 10,
+      hitstunRemaining: 17,
+    });
+  });
+
+  it.each([
+    ["whiff", 420, false],
+    ["hit", 300, false],
+    ["guard", 300, true],
+  ])("uses the same held-input chain rule after a %s", (_case, targetX, defend) => {
+    const base = closeRangeConfig();
+    const simulation = new BattleSimulation({ ...base, player2StartX: targetX });
+    for (let frame = 0; frame <= 9; frame += 1) {
+      simulation.step(input(
+        frame,
+        { attack: true, attackPressed: frame === 0 },
+        { defend },
+      ));
+    }
+    expect(simulation.snapshot.fighters[0].attackStage).toBe(2);
   });
 
   it("mirrors the hitbox when facing left", () => {
@@ -94,8 +181,8 @@ describe("BattleSimulation", () => {
     advance(leftFacing, 1, 4);
     const leftBox = leftFacing.getHitbox("player1");
 
-    expect(rightBox?.x).toBeCloseTo(253.45);
-    expect(leftBox?.x).toBeCloseTo(350 - 3.45 - 70.22);
+    expect(rightBox?.x).toBeCloseTo(256.45);
+    expect(leftBox?.x).toBeCloseTo(347 - 3.45 - 70.22);
   });
 
   it("settles simultaneous hits without player processing order deciding the result", () => {
@@ -323,7 +410,9 @@ describe("BattleSimulation", () => {
   });
 
   it("keeps the verified hitstun duration explicitly confirmed", () => {
-    expect(DEFAULT_BATTLE_CONFIG.fighter.attack.provenance.hitstun).toBe("confirmed");
+    expect(DEFAULT_BATTLE_CONFIG.fighter.attacks.every(
+      (attack) => attack.provenance.hitstun === "confirmed",
+    )).toBe(true);
   });
 
   it("completes the move, attack, hit, KO, and reset MVP loop", () => {

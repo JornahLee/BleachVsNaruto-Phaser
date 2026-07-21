@@ -10,6 +10,7 @@ export type FighterDigest = {
   actionFrame: number;
   facing: Facing;
   attackInstance: number | null;
+  attackStage: 1 | 2 | 3 | null;
   hitstunRemaining: number;
   guardHitRemaining: number;
   guardKnockbackRemaining: number;
@@ -39,6 +40,7 @@ export const createBattleDigest = (snapshot: BattleSnapshot): BattleDigest => ({
       actionFrame,
       facing,
       attackInstance,
+      attackStage,
       hitstunRemaining,
       guardHitRemaining,
       guardKnockbackRemaining,
@@ -52,6 +54,7 @@ export const createBattleDigest = (snapshot: BattleSnapshot): BattleDigest => ({
       actionFrame,
       facing,
       attackInstance,
+      attackStage,
       hitstunRemaining,
       guardHitRemaining,
       guardKnockbackRemaining,

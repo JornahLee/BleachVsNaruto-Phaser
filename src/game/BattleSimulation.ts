@@ -2,6 +2,7 @@ import { DEFAULT_BATTLE_CONFIG } from "./battleConfig";
 import type {
   BattleConfig,
   BattleSnapshot,
+  AttackConfig,
   Facing,
   FighterId,
   FighterSnapshot,
@@ -16,6 +17,7 @@ type HitEvent = {
   attacker: FighterSnapshot;
   target: FighterSnapshot;
   attackInstance: number;
+  attack: AttackConfig;
 };
 
 const cloneFighter = (fighter: FighterSnapshot): FighterSnapshot => ({ ...fighter });
@@ -28,11 +30,6 @@ export class BattleSimulation {
   private nextAttackInstance = 1;
   private fighters: [FighterSnapshot, FighterSnapshot];
   private readonly landedHits = new Set<string>();
-  private readonly attackHeld: Record<FighterId, boolean> = {
-    player1: false,
-    player2: false,
-  };
-
   constructor(config: BattleConfig = DEFAULT_BATTLE_CONFIG) {
     this.config = config;
     this.fighters = this.createInitialFighters();
@@ -70,8 +67,6 @@ export class BattleSimulation {
     this.currentFrame = -1;
     this.nextAttackInstance = 1;
     this.landedHits.clear();
-    this.attackHeld.player1 = false;
-    this.attackHeld.player2 = false;
     this.fighters = this.createInitialFighters();
     return this.snapshot;
   }
@@ -86,8 +81,9 @@ export class BattleSimulation {
 
   getHitbox(id: FighterId): Rect | null {
     const fighter = this.findFighter(id);
+    const attack = this.getAttack(fighter);
     return this.isAttackActive(fighter)
-      ? this.toWorldRect(fighter, this.config.fighter.attack.hitbox)
+      ? this.toWorldRect(fighter, attack!.hitbox)
       : null;
   }
 
@@ -112,6 +108,7 @@ export class BattleSimulation {
       actionFrame: 0,
       facing,
       attackInstance: null,
+      attackStage: null,
       hitstunRemaining: 0,
       guardHitRemaining: 0,
       guardKnockbackRemaining: 0,
@@ -119,9 +116,6 @@ export class BattleSimulation {
   }
 
   private processFighterInput(fighter: FighterSnapshot, input: PlayerInput): void {
-    const startsAttack = input.attackPressed && !this.attackHeld[fighter.id];
-    this.attackHeld[fighter.id] = input.attackPressed;
-
     if (fighter.state === "ko" || fighter.state === "hitstun") {
       return;
     }
@@ -139,6 +133,14 @@ export class BattleSimulation {
     }
 
     if (fighter.state === "attack") {
+      const attack = this.getAttack(fighter)!;
+      if (attack.chainFrame === fighter.actionFrame && input.attack && fighter.attackStage! < 3) {
+        fighter.attackStage = (fighter.attackStage! + 1) as 2 | 3;
+        fighter.actionFrame = 0;
+        fighter.vx = 0;
+        fighter.attackInstance = this.nextAttackInstance++;
+        return;
+      }
       fighter.actionFrame += 1;
       return;
     }
@@ -153,11 +155,12 @@ export class BattleSimulation {
       fighter.actionFrame = 0;
     }
 
-    if (startsAttack) {
+    if (fighter.y === this.config.groundY && input.attackPressed) {
       fighter.state = "attack";
       fighter.actionFrame = 0;
       fighter.vx = 0;
       fighter.attackInstance = this.nextAttackInstance++;
+      fighter.attackStage = 1;
       return;
     }
 
@@ -195,6 +198,11 @@ export class BattleSimulation {
 
     if (fighter.y < this.config.groundY || fighter.vy < 0) {
       fighter.vy += this.config.fighter.gravity;
+    }
+
+    const attack = this.getAttack(fighter);
+    if (attack !== null && fighter.actionFrame === attack.movementFrame) {
+      fighter.x += fighter.facing * attack.movementX;
     }
 
     fighter.x += fighter.vx;
@@ -251,7 +259,7 @@ export class BattleSimulation {
       ) {
         return [];
       }
-      return [{ attacker, target, attackInstance }];
+      return [{ attacker, target, attackInstance, attack: this.getAttack(attacker)! }];
     });
   }
 
@@ -261,7 +269,7 @@ export class BattleSimulation {
     }
 
     for (const hit of hits) {
-      const attack = this.config.fighter.attack;
+      const attack = hit.attack;
       const guarded = hit.target.state === "defend" &&
         attack.guardStrength <= this.config.fighter.guard.strengthThreshold;
       const damage = guarded
@@ -273,6 +281,7 @@ export class BattleSimulation {
         hit.target.vx = 0;
         hit.target.vy = 0;
         hit.target.attackInstance = null;
+        hit.target.attackStage = null;
         hit.target.guardHitRemaining = 0;
         hit.target.guardKnockbackRemaining = 0;
         continue;
@@ -286,6 +295,7 @@ export class BattleSimulation {
         hit.target.vx = hit.attacker.facing * attack.knockbackX;
         hit.target.vy = 0;
         hit.target.attackInstance = null;
+        hit.target.attackStage = null;
         continue;
       }
 
@@ -295,6 +305,7 @@ export class BattleSimulation {
       hit.target.vx = hit.attacker.facing * attack.knockbackX;
       hit.target.vy = -attack.knockbackY;
       hit.target.attackInstance = null;
+      hit.target.attackStage = null;
       hit.target.guardHitRemaining = 0;
       hit.target.guardKnockbackRemaining = 0;
     }
@@ -302,10 +313,12 @@ export class BattleSimulation {
 
   private finishTimedStates(): void {
     for (const fighter of this.fighters) {
-      if (fighter.state === "attack" && fighter.actionFrame + 1 >= this.config.fighter.attack.totalFrames) {
+      const attack = this.getAttack(fighter);
+      if (attack !== null && fighter.actionFrame + 1 >= attack.totalFrames) {
         fighter.state = fighter.y < this.config.groundY ? "jump" : "idle";
         fighter.actionFrame = 0;
         fighter.attackInstance = null;
+        fighter.attackStage = null;
       } else if (fighter.state === "hitstun") {
         fighter.hitstunRemaining -= 1;
         fighter.actionFrame += 1;
@@ -327,8 +340,16 @@ export class BattleSimulation {
   }
 
   private isAttackActive(fighter: FighterSnapshot): boolean {
-    const [start, end] = this.config.fighter.attack.activeFrames;
+    const attack = this.getAttack(fighter);
+    if (attack === null) return false;
+    const [start, end] = attack.activeFrames;
     return fighter.state === "attack" && fighter.actionFrame >= start && fighter.actionFrame < end;
+  }
+
+  private getAttack(fighter: FighterSnapshot) {
+    return fighter.state === "attack" && fighter.attackStage !== null
+      ? this.config.fighter.attacks[fighter.attackStage - 1]
+      : null;
   }
 
   private toWorldRect(fighter: FighterSnapshot, local: Rect): Rect {

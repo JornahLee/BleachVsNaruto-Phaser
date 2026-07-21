@@ -21,6 +21,7 @@ export type PlayerInput = {
   left: boolean;
   right: boolean;
   defend: boolean;
+  attack: boolean;
   jumpPressed: boolean;
   attackPressed: boolean;
 };
@@ -40,8 +41,13 @@ export type AttackConfig = {
   knockbackX: number;
   knockbackY: number;
   guardStrength: number;
+  chainFrame: number | null;
+  movementFrame: number;
+  movementX: number;
   provenance: {
     hitstun: "confirmed" | "provisional";
+    hitbox: "confirmed" | "provisional";
+    movement: "confirmed" | "provisional";
   };
 };
 
@@ -60,7 +66,7 @@ export type FighterConfig = {
   jumpSpeed: number;
   gravity: number;
   hurtbox: Rect;
-  attack: AttackConfig;
+  attacks: readonly [AttackConfig, AttackConfig, AttackConfig];
   guard: GuardConfig;
 };
 
@@ -83,6 +89,7 @@ export type FighterSnapshot = {
   actionFrame: number;
   facing: Facing;
   attackInstance: number | null;
+  attackStage: 1 | 2 | 3 | null;
   hitstunRemaining: number;
   guardHitRemaining: number;
   guardKnockbackRemaining: number;

@@ -14,6 +14,7 @@ const releasedInput = (): PlayerInput => ({
   left: false,
   right: false,
   defend: false,
+  attack: false,
   jumpPressed: false,
   attackPressed: false,
 });
