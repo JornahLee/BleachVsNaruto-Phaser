@@ -1,7 +1,7 @@
 import type { FrameInput, PlayerInput } from "../game/types";
 
-export const REPLAY_FORMAT_VERSION = 3;
-export const DEFAULT_CONFIG_VERSION = "ichigo-air-attack-v1";
+export const REPLAY_FORMAT_VERSION = 4;
+export const DEFAULT_CONFIG_VERSION = "ichigo-shunpo-v1";
 
 export type ReplayRecording = {
   formatVersion: typeof REPLAY_FORMAT_VERSION;

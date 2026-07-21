@@ -16,6 +16,7 @@ const released = (): PlayerInput => ({
   right: false,
   defend: false,
   attack: false,
+  dash: false,
   jumpPressed: false,
   attackPressed: false,
 });
@@ -73,17 +74,19 @@ describe("battle replay", () => {
     ).toThrow("Expected replay frame 1");
   });
 
-  it("records and replays held defense and attack input in format v3", () => {
+  it("records and replays held defense, attack, and dash input in format v4", () => {
     const recorder = new ReplayRecorder();
     const input = released();
     input.defend = true;
     input.attack = true;
+    input.dash = true;
     recorder.record({ frame: 0, player1: released(), player2: input });
 
     const recording = recorder.finish();
-    expect(recording.formatVersion).toBe(3);
+    expect(recording.formatVersion).toBe(4);
     expect(new ReplayInputSource(recording).read().player2.defend).toBe(true);
     expect(new ReplayInputSource(recording).read().player2.attack).toBe(true);
+    expect(new ReplayInputSource(recording).read().player2.dash).toBe(true);
   });
 
   it("replays the baseline identically twice and after reset", () => {

@@ -153,6 +153,11 @@ export class BattleSimulation {
       return;
     }
 
+    if (fighter.state === "shunpo") {
+      fighter.actionFrame += 1;
+      return;
+    }
+
     if (fighter.state === "defend") {
       fighter.vx = 0;
       if (input.defend) {
@@ -174,6 +179,13 @@ export class BattleSimulation {
 
     const direction = Number(input.right) - Number(input.left);
     fighter.vx = direction * this.config.fighter.moveSpeed;
+
+    if (input.dash) {
+      fighter.state = "shunpo";
+      fighter.actionFrame = 0;
+      fighter.vx = 0;
+      return;
+    }
 
     if (
       fighter.y < this.config.groundY &&
@@ -224,6 +236,15 @@ export class BattleSimulation {
     const attack = this.getAttack(fighter);
     if (attack !== null && fighter.actionFrame === attack.movementFrame) {
       fighter.x += fighter.facing * attack.movementX;
+    }
+
+    const [shunpoStart, shunpoEnd] = this.config.fighter.shunpo.movementFrames;
+    if (
+      fighter.state === "shunpo" &&
+      fighter.actionFrame >= shunpoStart &&
+      fighter.actionFrame < shunpoEnd
+    ) {
+      fighter.x += fighter.facing * this.config.fighter.shunpo.movementX;
     }
 
     fighter.x += fighter.vx;
@@ -344,6 +365,12 @@ export class BattleSimulation {
         fighter.actionFrame = 0;
         fighter.attackInstance = null;
         fighter.attackStage = null;
+      } else if (
+        fighter.state === "shunpo" &&
+        fighter.actionFrame + 1 >= this.config.fighter.shunpo.totalFrames
+      ) {
+        fighter.state = fighter.y < this.config.groundY ? "jump" : "idle";
+        fighter.actionFrame = 0;
       } else if (fighter.state === "hitstun") {
         fighter.hitstunRemaining -= 1;
         fighter.actionFrame += 1;
@@ -399,7 +426,7 @@ export class BattleSimulation {
 
   private locksFacing(state: FighterSnapshot["state"]): boolean {
     return state === "attack" || state === "airAttack" || state === "defend" ||
-      state === "guardHit" || state === "hitstun" || state === "ko";
+      state === "shunpo" || state === "guardHit" || state === "hitstun" || state === "ko";
   }
 
   private findFighter(id: FighterId): FighterSnapshot {

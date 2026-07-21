@@ -9,6 +9,7 @@ const NONE: PlayerInput = {
   right: false,
   defend: false,
   attack: false,
+  dash: false,
   jumpPressed: false,
   attackPressed: false,
 };
@@ -207,6 +208,97 @@ describe("BattleSimulation", () => {
       second.step(frameInput);
     }
     expect(first.snapshot).toEqual(second.snapshot);
+  });
+
+  it("runs the sourced shunpo movement window and recovery", () => {
+    const simulation = new BattleSimulation();
+    const startX = simulation.snapshot.fighters[0].x;
+    simulation.step(input(0, { dash: true }));
+    expect(simulation.snapshot.fighters[0]).toMatchObject({
+      state: "shunpo",
+      actionFrame: 0,
+      x: startX,
+    });
+
+    advance(simulation, 1, 10);
+    expect(simulation.snapshot.fighters[0].x).toBe(
+      startX + DEFAULT_BATTLE_CONFIG.fighter.shunpo.movementX * 10,
+    );
+    advance(simulation, 11, 20);
+    expect(simulation.snapshot.fighters[0]).toMatchObject({
+      state: "idle",
+      actionFrame: 0,
+    });
+  });
+
+  it("continues gravity during an air shunpo and does not end it on landing", () => {
+    const simulation = new BattleSimulation({
+      ...DEFAULT_BATTLE_CONFIG,
+      fighter: { ...DEFAULT_BATTLE_CONFIG.fighter, jumpSpeed: 4 },
+    });
+    simulation.step(input(0, { jumpPressed: true }));
+    simulation.step(input(1, { dash: true }));
+    expect(simulation.snapshot.fighters[0].state).toBe("shunpo");
+
+    advance(simulation, 2, 10);
+    expect(simulation.snapshot.fighters[0]).toMatchObject({
+      y: DEFAULT_BATTLE_CONFIG.groundY,
+      state: "shunpo",
+    });
+    advance(simulation, 11, 21);
+    expect(simulation.snapshot.fighters[0].state).toBe("idle");
+  });
+
+  it("locks shunpo facing, clamps its movement, and allows a normal hit to interrupt", () => {
+    const boundary = new BattleSimulation({
+      ...DEFAULT_BATTLE_CONFIG,
+      player1StartX: 560,
+      player2StartX: 580,
+    });
+    boundary.step(input(0, { dash: true }));
+    advance(boundary, 1, 10);
+    expect(boundary.getHurtbox("player1").x + boundary.getHurtbox("player1").width)
+      .toBeLessThanOrEqual(boundary.config.width);
+
+    const hit = new BattleSimulation(closeRangeConfig({ activeFrames: [0, 1] }));
+    hit.step(input(0, { dash: true }, { attackPressed: true }));
+    expect(hit.snapshot.fighters[0].state).toBe("hitstun");
+  });
+
+  it("can restart a held shunpo after recovery and stays deterministic", () => {
+    const first = new BattleSimulation();
+    const second = new BattleSimulation();
+    for (let frame = 0; frame <= 21; frame += 1) {
+      const frameInput = input(frame, { dash: true });
+      first.step(frameInput);
+      second.step(frameInput);
+    }
+    expect(first.snapshot).toEqual(second.snapshot);
+    expect(first.snapshot.fighters[0]).toMatchObject({
+      state: "shunpo",
+      actionFrame: 0,
+    });
+  });
+
+  it("does not start shunpo from attack, defend, hitstun, or KO", () => {
+    const attacking = new BattleSimulation();
+    attacking.step(input(0, { attackPressed: true }));
+    attacking.step(input(1, { dash: true }));
+    expect(attacking.snapshot.fighters[0].state).toBe("attack");
+
+    const defending = new BattleSimulation();
+    defending.step(input(0, { defend: true }));
+    defending.step(input(1, { defend: true, dash: true }));
+    expect(defending.snapshot.fighters[0].state).toBe("defend");
+
+    const disabled = new BattleSimulation(closeRangeConfig({
+      activeFrames: [0, 1],
+      damage: 100,
+    }));
+    disabled.step(input(0, { dash: true }, { attackPressed: true }));
+    disabled.step(input(1, { dash: true }, { dash: true }));
+    expect(disabled.snapshot.fighters[0].state).toBe("ko");
+    expect(disabled.snapshot.fighters[1].state).toBe("attack");
   });
 
   it("chains through all three stages from held attack at both check frames", () => {

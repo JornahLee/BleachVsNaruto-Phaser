@@ -5,6 +5,7 @@ export type FighterState =
   | "walk"
   | "jump"
   | "airAttack"
+  | "shunpo"
   | "attack"
   | "defend"
   | "guardHit"
@@ -23,6 +24,7 @@ export type PlayerInput = {
   right: boolean;
   defend: boolean;
   attack: boolean;
+  dash: boolean;
   jumpPressed: boolean;
   attackPressed: boolean;
 };
@@ -61,6 +63,13 @@ export type GuardConfig = {
   hurtbox: Rect;
 };
 
+export type ShunpoConfig = {
+  totalFrames: number;
+  movementFrames: readonly [start: number, end: number];
+  movementX: number;
+  provenance: "confirmed" | "provisional";
+};
+
 export type FighterConfig = {
   maxHp: number;
   moveSpeed: number;
@@ -69,6 +78,7 @@ export type FighterConfig = {
   hurtbox: Rect;
   attacks: readonly [AttackConfig, AttackConfig, AttackConfig];
   airAttack: AttackConfig;
+  shunpo: ShunpoConfig;
   guard: GuardConfig;
 };
 

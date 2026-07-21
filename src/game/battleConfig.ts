@@ -110,6 +110,13 @@ export const DEFAULT_BATTLE_CONFIG: BattleConfig = {
         movement: "confirmed",
       },
     },
+    shunpo: {
+      totalFrames: 21,
+      // Source frames 205-214 move by speed * 3. The Web move speed is provisional.
+      movementFrames: [1, 11],
+      movementX: 15,
+      provenance: "provisional",
+    },
     guard: {
       strengthThreshold: 10,
       chipDamageRatio: 0.1,
