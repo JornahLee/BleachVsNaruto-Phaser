@@ -36,7 +36,8 @@ export class BattleDebugView {
           const chain = attack?.chainFrame ?? null;
           return `${fighter.id} ${fighter.state} action=${fighter.actionFrame} face=${fighter.facing}` +
             ` combo=${fighter.attackStage ?? "-"} chain=${chain ?? "-"}` +
-            ` open=${chain === fighter.actionFrame ? "yes" : "no"}`;
+            ` open=${chain === fighter.actionFrame ? "yes" : "no"}` +
+            ` airUsed=${fighter.airAttackUsed ? "yes" : "no"}`;
         },
       ),
       ...snapshot.fighters.map(

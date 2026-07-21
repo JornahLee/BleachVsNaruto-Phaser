@@ -27,8 +27,9 @@ const createBaselineRecording = (): ReplayRecording => {
     const player2 = released();
     player1.right = frame < 35;
     player1.jumpPressed = frame === 8;
+    player1.attack = frame === 10 ||
+      (frame >= 38 && frame <= 56) || frame === 92;
     player1.attackPressed = frame === 38 || frame === 92;
-    player1.attack = (frame >= 38 && frame <= 56) || frame === 92;
     player2.left = frame >= 10 && frame < 28;
     player2.defend = frame >= 34 && frame < 65;
     player2.attackPressed = frame === 76;
@@ -104,6 +105,12 @@ describe("battle replay", () => {
     const digests = replay(createBaselineRecording());
     expect(digests.some((digest) => digest.fighters[0].attackStage === 2)).toBe(true);
     expect(digests.some((digest) => digest.fighters[0].attackStage === 3)).toBe(true);
+  });
+
+  it("includes an air attack and its once-per-airtime flag in the baseline", () => {
+    const digests = replay(createBaselineRecording());
+    expect(digests.some((digest) => digest.fighters[0].state === "airAttack")).toBe(true);
+    expect(digests.some((digest) => digest.fighters[0].airAttackUsed)).toBe(true);
   });
 
   it.each([30, 60, 144])(

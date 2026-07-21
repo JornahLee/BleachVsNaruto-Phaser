@@ -32,6 +32,14 @@ describe("Ichigo presentation", () => {
       .toBe(ICHIGO_ACTIONS.attack3.frameUrls[7]);
   });
 
+  it("uses the air attack action and battle action frame", () => {
+    const presentation = getIchigoPresentation("airAttack", -1, 99, 6);
+
+    expect(presentation.actionId).toBe("airAttack");
+    expect(presentation.frameUrl).toBe(ICHIGO_ACTIONS.airAttack.frameUrls[6]);
+    expect(presentation.flipX).toBe(true);
+  });
+
   it("enters guard and holds its sourced final pose", () => {
     expect(getIchigoPresentation("defend", 1, 0, 0).frameUrl)
       .toBe(ICHIGO_ACTIONS.defend.frameUrls[0]);
